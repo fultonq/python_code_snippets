@@ -188,6 +188,19 @@ La Plata, Thomas Stone, Westlake, etc.) measuring three pillars:
 - **Curriculum** — MD standards coverage, assessment alignment, pacing
   variance, and course pass rates, with untaught standards listed
 - **Equity** — FARMS / ELL / IEP proficiency gaps, flagged past 10 points
+- **Schools** — MSDE-style 1-5 star ratings from weighted components
+  (40% achievement, 30% peer-banded growth, 20% attendance, 10% GPA)
+  with Maryland's 75/60/45/30 earned-percent cut points
+- **Operations** — attendance tiers (Satisfactory / At Risk / Chronic /
+  Severe), per-school staffing health rollups, and a data-quality audit
+  that flags missing assessments, unscheduled students, empty sections,
+  idle teachers, and over-capacity buildings before any report ships
+
+Growth comes in two flavors: `growth_percentiles` ranks raw score deltas
+district-wide, while `student_growth_percentiles` follows Maryland's SGP
+model and ranks each student only against peers with similar starting
+scores, so a student who began at the top isn't penalized for having
+less room to grow.
 
 All records validate on construction and the district cross-checks
 foreign keys, so bad rows fail at load time rather than mid-report.
@@ -200,8 +213,11 @@ python3 -m edumetrics school "North Point High"
 python3 -m edumetrics teachers --school "La Plata High" --top 5
 python3 -m edumetrics curriculum
 python3 -m edumetrics equity --subject Math
+python3 -m edumetrics stars                     # 1-5 star rating per school
+python3 -m edumetrics staff                     # staffing health rollup
+python3 -m edumetrics quality                   # data-quality audit
 python3 -m edumetrics export --out ccps_report.json
-python3 -m unittest test_edumetrics.py -v
+python3 -m unittest test_edumetrics.py test_metrics_refinements.py -v
 ```
 
 #### Faker test data (all 24 CCPS buildings)

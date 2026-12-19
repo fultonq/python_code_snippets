@@ -20,9 +20,12 @@ from edumetrics.data import build_ccps_district
 from edumetrics.metrics import (
     MetricsError,
     curriculum_audit,
+    data_quality_report,
     district_summary,
     equity_gaps,
     school_report,
+    staff_summary,
+    star_ratings,
     teacher_report,
 )
 from edumetrics.models import District, EducationDataError, SUBJECTS
@@ -111,12 +114,53 @@ def _show_equity(district: District, subject: str) -> None:
         )
 
 
+def _show_stars(district: District) -> None:
+    _print_header("School star ratings (MSDE-style, 75/60/45/30 cut points)")
+    print(f"{'school':32} {'lvl':>3} {'achv':>6} {'grow':>6} {'attnd':>6} {'track':>6} {'earned':>7}  stars")
+    for row in star_ratings(district):
+        c = row["components"]
+        print(
+            f"{row['school']:32} {row['level']:>3} "
+            f"{c['achievement']:6.1%} {c['growth']:6.1%} "
+            f"{c['attendance']:6.1%} {c['on_track']:6.1%} "
+            f"{row['earned_percent']:6.1f}%  {'★' * row['stars']}"
+        )
+
+
+def _show_staff(district: District) -> None:
+    _print_header("Staffing health by school")
+    print(f"{'school':32} {'tchrs':>5} {'cert':>6} {'yrs':>5} {'score':>6} {'HE':>3} {'E':>3} {'dev':>4} {'PD':>6}")
+    for row in staff_summary(district):
+        print(
+            f"{row['school']:32} {row['teachers']:5} {row['certified_rate']:6.0%} "
+            f"{row['avg_years_experience']:5.1f} {row['avg_composite']:6.3f} "
+            f"{row['highly_effective']:3} {row['effective']:3} "
+            f"{row['developing_or_below']:4} {row['avg_pd_hours']:6.1f}"
+        )
+
+
+def _show_quality(district: District) -> None:
+    report = data_quality_report(district)
+    _print_header("Data quality audit")
+    print("records:", report["records"])
+    print("missing assessments:", report["missing_assessments"])
+    print(f"students with no schedule: {len(report['students_with_no_schedule'])}")
+    print(f"sections with no students: {len(report['sections_with_no_students'])}")
+    print(f"teachers with no sections: {len(report['teachers_with_no_sections'])}")
+    print(f"schools over capacity: {report['schools_over_capacity'] or 'none'}")
+    verdict = "CLEAN" if report["clean"] else f"{report['total_issues']} issue(s)"
+    print(f"verdict: {verdict}")
+
+
 def _export(district: District, out_path: str) -> None:
     payload: Dict[str, Any] = {
         "summary": district_summary(district),
+        "stars": star_ratings(district),
         "teachers": teacher_report(district),
+        "staff": staff_summary(district),
         "curriculum": curriculum_audit(district),
         "equity": {subject: equity_gaps(district, subject) for subject in SUBJECTS},
+        "data_quality": data_quality_report(district),
     }
     with open(out_path, "w", encoding="utf-8") as handle:
         json.dump(payload, handle, indent=2)
@@ -143,6 +187,9 @@ def build_parser() -> argparse.ArgumentParser:
     teachers.add_argument("--school", default=None)
     teachers.add_argument("--top", type=int, default=15)
     sub.add_parser("curriculum", help="curriculum coverage / alignment / pacing")
+    sub.add_parser("stars", help="MSDE-style 1-5 star rating per school")
+    sub.add_parser("staff", help="per-school staffing health rollup")
+    sub.add_parser("quality", help="data quality audit before reporting")
     equity = sub.add_parser("equity", help="subgroup proficiency gaps")
     equity.add_argument("--subject", choices=SUBJECTS, default="Math")
     export = sub.add_parser("export", help="write the full report as JSON")
@@ -175,6 +222,12 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             _show_teachers(district, args.school, args.top)
         elif command == "curriculum":
             _show_curriculum(district)
+        elif command == "stars":
+            _show_stars(district)
+        elif command == "staff":
+            _show_staff(district)
+        elif command == "quality":
+            _show_quality(district)
         elif command == "equity":
             _show_equity(district, args.subject)
         elif command == "export":

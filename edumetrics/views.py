@@ -15,6 +15,7 @@ from edumetrics.metrics import (
     curriculum_audit,
     district_summary,
     equity_gaps,
+    star_ratings,
     teacher_report,
 )
 from edumetrics.models import District, SUBJECTS
@@ -43,10 +44,11 @@ def district_kpis(district: District) -> Dict[str, str]:
 
 
 def school_table(district: District) -> Tuple[Columns, Rows]:
-    """One row per school with attendance, GPA, and MCAP proficiency."""
+    """One row per school: stars, attendance, GPA, and MCAP proficiency."""
     summary = district_summary(district)
+    stars_by_school = {row["school"]: row["stars"] for row in star_ratings(district)}
     columns = (
-        "School", "Level", "Enrolled", "Attendance",
+        "School", "Level", "Stars", "Enrolled", "Attendance",
         "Chronic", "GPA", "ELA", "Math", "Science",
     )
     rows: Rows = []
@@ -56,6 +58,7 @@ def school_table(district: District) -> Tuple[Columns, Rows]:
             (
                 row["school"],
                 row["level"],
+                "★" * stars_by_school.get(row["school"], 0),
                 row["enrollment"],
                 f"{row['attendance_rate']:.1%}",
                 f"{row['chronic_absentee_rate']:.1%}",

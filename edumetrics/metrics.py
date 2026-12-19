@@ -271,6 +271,234 @@ def school_report(district: District, school_name: str) -> Dict[str, Any]:
     return report
 
 
+def student_growth_percentiles(district: District, subject: str, bands: int = 5) -> Dict[str, float]:
+    """
+    Peer-banded Student Growth Percentiles (SGP).
+
+    `growth_percentiles` ranks raw deltas district-wide, which rewards
+    students who started low (more room to grow). Maryland's SGP model
+    instead compares each student only to peers with a similar starting
+    score. Here students are split into `bands` groups by pre-score and
+    ranked within their band. A student alone in a band gets 50.0 (no
+    peers means no evidence either way).
+    """
+    if subject not in SUBJECTS:
+        raise MetricsError(f"unknown subject {subject!r}")
+    if bands < 1:
+        raise MetricsError(f"bands must be >= 1, got {bands}")
+    scored = [
+        (student.student_id, student.assessments[subject])
+        for student in district.students.values()
+        if subject in student.assessments
+    ]
+    if not scored:
+        raise MetricsError(f"no assessment results for {subject}")
+    scored.sort(key=lambda pair: (pair[1].pre_score, pair[0]))
+
+    percentiles: Dict[str, float] = {}
+    band_size = max(1, len(scored) // bands)
+    for start in range(0, len(scored), band_size):
+        band = scored[start : start + band_size]
+        if len(band) == 1:
+            percentiles[band[0][0]] = 50.0
+            continue
+        ranked = sorted(band, key=lambda pair: (pair[1].growth, pair[0]))
+        last = len(ranked) - 1
+        for position, (student_id, _result) in enumerate(ranked):
+            percentiles[student_id] = round(100.0 * position / last, 1)
+    return percentiles
+
+
+ATTENDANCE_TIERS = (
+    ("Satisfactory", 0.95),  # >= 95% of days
+    ("At Risk", CHRONIC_ABSENCE_THRESHOLD),  # 90 - 95%
+    ("Chronic", 0.80),  # 80 - 90%
+    ("Severe", 0.0),  # < 80%
+)
+
+
+def attendance_tiers(students: Iterable[Student]) -> Dict[str, int]:
+    """
+    Count students in each attendance tier.
+
+    The binary chronic flag hides how far gone a student is; tiers let
+    a school target outreach (At Risk gets a letter, Severe gets a
+    home visit).
+    """
+    students = list(students)
+    if not students:
+        raise MetricsError("attendance_tiers needs at least one student")
+    counts = {name: 0 for name, _floor in ATTENDANCE_TIERS}
+    for student in students:
+        for name, floor in ATTENDANCE_TIERS:
+            if student.attendance_rate >= floor:
+                counts[name] += 1
+                break
+    return counts
+
+
+# Maryland report-card star bands: earned-points percentage thresholds.
+STAR_THRESHOLDS = ((75.0, 5), (60.0, 4), (45.0, 3), (30.0, 2), (0.0, 1))
+
+STAR_WEIGHTS = {
+    "achievement": 0.40,  # mean MCAP proficiency across subjects
+    "growth": 0.30,       # mean peer-banded SGP
+    "attendance": 0.20,   # 1 - chronic absenteeism
+    "on_track": 0.10,     # mean GPA / 4.0
+}
+
+
+def school_star_rating(district: District, school_name: str) -> Dict[str, Any]:
+    """
+    1-5 star rating per school, modeled on the MSDE report card.
+
+    Each component is normalized to 0-1, weighted, and the earned
+    percentage is mapped to stars with Maryland's published cut
+    points (75 / 60 / 45 / 30).
+    """
+    school = district.school_by_name(school_name)
+    students = district.students_at(school.school_id)
+    if not students:
+        raise MetricsError(f"{school.name} has no enrolled students")
+
+    achievement = mean(proficiency_rate(students, subject) for subject in SUBJECTS)
+
+    sgp_values: List[float] = []
+    for subject in SUBJECTS:
+        percentiles = student_growth_percentiles(district, subject)
+        sgp_values.extend(
+            percentiles[s.student_id] for s in students if s.student_id in percentiles
+        )
+    growth = (mean(sgp_values) / 100.0) if sgp_values else 0.0
+
+    attendance_component = 1.0 - chronic_absentee_rate(students)
+    on_track = mean(s.gpa for s in students) / 4.0
+
+    components = {
+        "achievement": round(achievement, 3),
+        "growth": round(growth, 3),
+        "attendance": round(attendance_component, 3),
+        "on_track": round(on_track, 3),
+    }
+    # Rate from the rounded value so the reported percent and the star
+    # count can never disagree at a cut point (59.96% must not print as
+    # "60.0% but 3 stars").
+    earned = round(
+        100.0 * sum(STAR_WEIGHTS[name] * value for name, value in components.items()),
+        1,
+    )
+    stars = next(star for floor, star in STAR_THRESHOLDS if earned >= floor)
+    return {
+        "school": school.name,
+        "level": school.level,
+        "components": components,
+        "earned_percent": earned,
+        "stars": stars,
+    }
+
+
+def star_ratings(district: District) -> List[Dict[str, Any]]:
+    """Star ratings for every school, highest earned percentage first."""
+    rows = [
+        school_star_rating(district, school.name)
+        for school in district.schools.values()
+    ]
+    rows.sort(key=lambda row: row["earned_percent"], reverse=True)
+    return rows
+
+
+def staff_summary(district: District) -> List[Dict[str, Any]]:
+    """
+    Per-school teacher rollup for the HR / certification office.
+
+    Aggregates the effectiveness composites plus certification and
+    experience so principals can compare staffing health at a glance.
+    """
+    rows: List[Dict[str, Any]] = []
+    for school in sorted(district.schools.values(), key=lambda s: s.name):
+        teachers = district.teachers_at(school.school_id)
+        if not teachers:
+            continue
+        reports = [teacher_effectiveness(district, t.teacher_id) for t in teachers]
+        highly = sum(1 for r in reports if r["rating"] == "Highly Effective")
+        effective = sum(1 for r in reports if r["rating"] == "Effective")
+        rows.append(
+            {
+                "school": school.name,
+                "teachers": len(teachers),
+                "certified_rate": round(
+                    sum(1 for t in teachers if t.certified) / len(teachers), 3
+                ),
+                "avg_years_experience": round(
+                    mean(t.years_experience for t in teachers), 1
+                ),
+                "avg_composite": round(mean(r["composite"] for r in reports), 3),
+                "highly_effective": highly,
+                "effective": effective,
+                "developing_or_below": len(reports) - highly - effective,
+                "avg_pd_hours": round(mean(t.pd_hours for t in teachers), 1),
+            }
+        )
+    if not rows:
+        raise MetricsError("district has no staffed schools")
+    return rows
+
+
+def data_quality_report(district: District) -> Dict[str, Any]:
+    """
+    Pre-report sanity audit.
+
+    Referential integrity is enforced by District.validate(); this
+    catches the *soft* problems a clean export can still contain:
+    missing test results, empty sections, idle teachers, and buildings
+    over capacity.
+    """
+    students = list(district.students.values())
+    missing_assessments = {
+        subject: sum(1 for s in students if subject not in s.assessments)
+        for subject in SUBJECTS
+    }
+    enrolled_students = {e.student_id for e in district.enrollments}
+    unscheduled_students = sorted(
+        sid for sid in district.students if sid not in enrolled_students
+    )
+    used_sections = {e.section_id for e in district.enrollments}
+    empty_sections = sorted(
+        sid for sid in district.sections if sid not in used_sections
+    )
+    scheduled_teachers = {sec.teacher_id for sec in district.sections.values()}
+    idle_teachers = sorted(
+        tid for tid in district.teachers if tid not in scheduled_teachers
+    )
+    over_capacity = [
+        school.name
+        for school in district.schools.values()
+        if len(district.students_at(school.school_id)) > school.enrollment_capacity
+    ]
+    issues = (
+        sum(missing_assessments.values())
+        + len(unscheduled_students)
+        + len(empty_sections)
+        + len(idle_teachers)
+        + len(over_capacity)
+    )
+    return {
+        "records": {
+            "students": len(students),
+            "teachers": len(district.teachers),
+            "sections": len(district.sections),
+            "enrollments": len(district.enrollments),
+        },
+        "missing_assessments": missing_assessments,
+        "students_with_no_schedule": unscheduled_students,
+        "sections_with_no_students": empty_sections,
+        "teachers_with_no_sections": idle_teachers,
+        "schools_over_capacity": over_capacity,
+        "total_issues": issues,
+        "clean": issues == 0,
+    }
+
+
 def district_summary(district: District) -> Dict[str, Any]:
     """District-wide rollup across all three pillars."""
     students = list(district.students.values())

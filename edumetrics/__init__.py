@@ -31,13 +31,19 @@ from edumetrics.data import build_ccps_district
 from edumetrics.metrics import (
     MetricsError,
     attendance_rate,
+    attendance_tiers,
     chronic_absentee_rate,
     curriculum_audit,
+    data_quality_report,
     district_summary,
     equity_gaps,
     growth_percentiles,
     proficiency_rate,
     school_report,
+    school_star_rating,
+    staff_summary,
+    star_ratings,
+    student_growth_percentiles,
     teacher_report,
 )
 
@@ -55,14 +61,20 @@ __all__ = [
     "MetricsError",
     "build_ccps_district",
     "attendance_rate",
+    "attendance_tiers",
     "chronic_absentee_rate",
     "curriculum_audit",
+    "data_quality_report",
     "district_summary",
     "equity_gaps",
     "growth_percentiles",
     "proficiency_rate",
     "school_report",
+    "school_star_rating",
+    "staff_summary",
+    "star_ratings",
+    "student_growth_percentiles",
     "teacher_report",
 ]
 
-__version__ = "1.0.0"
+__version__ = "1.1.0"
