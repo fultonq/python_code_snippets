@@ -89,6 +89,28 @@ class TextualDashboardTests(unittest.IsolatedAsyncioTestCase):
             await pilot.press("r")
             self.assertEqual(app.seed, 4)
 
+    async def test_injected_district_factory_is_used(self) -> None:
+        """The dashboard must build ALL data through the injected factory."""
+        try:
+            from textual.widgets import DataTable
+
+            from edumetrics_tui import CCPSDashboard
+        except ModuleNotFoundError:
+            self.skipTest("textual is not installed")
+
+        seeds_requested = []
+
+        def factory(seed):
+            seeds_requested.append(seed)
+            return build_ccps_district(seed, students_per_school=4, teachers_per_school=2)
+
+        app = CCPSDashboard(seed=3, district_factory=factory)
+        async with app.run_test(size=(120, 40)) as pilot:
+            teachers = app.query_one("#teachers-table", DataTable)
+            self.assertEqual(teachers.row_count, 20)  # 10 schools x 2, not the default 60
+            await pilot.press("r")
+            self.assertEqual(seeds_requested, [3, 4])
+
 
 @unittest.skipUnless(os.environ.get("DISPLAY"), "tkinter needs a display")
 class TkDashboardTests(unittest.TestCase):
@@ -104,6 +126,25 @@ class TkDashboardTests(unittest.TestCase):
             app.reload_teachers()
             teachers_tree = app.tables["Teachers"].tree
             self.assertEqual(len(teachers_tree.get_children()), 6)
+        finally:
+            app.destroy()
+
+    def test_injected_district_factory_is_used(self) -> None:
+        from edumetrics_tk import MetricsApp
+
+        seeds_requested = []
+
+        def factory(seed):
+            seeds_requested.append(seed)
+            return build_ccps_district(seed, students_per_school=4, teachers_per_school=2)
+
+        app = MetricsApp(seed=3, district_factory=factory)
+        try:
+            app.update_idletasks()
+            teachers_tree = app.tables["Teachers"].tree
+            self.assertEqual(len(teachers_tree.get_children()), 20)
+            app.reload()
+            self.assertEqual(seeds_requested, [3, 4])
         finally:
             app.destroy()
 
