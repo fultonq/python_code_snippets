@@ -251,9 +251,17 @@ Two front-ends render the same metrics through `edumetrics/views.py`:
   Keys: `1-4` tabs, `r` reload, `x` export JSON, `q` quit.
   Install with `pip install -r requirements.txt`.
 
+Both apps (and the CLI) take their data through an injectable
+`district_factory` — any callable mapping a seed to a `District`. The
+synthetic generator is the default, `--faker` swaps in the Faker
+generator, and a production SIS/CSV loader can be passed in code
+without touching the UI classes.
+
 ```bash
 python3 edumetrics_tui.py          # terminal dashboard
+python3 edumetrics_tui.py --faker  # ...with all 24 faker buildings
 python3 edumetrics_tk.py           # desktop window
+python3 edumetrics_tk.py --faker
 python3 -m unittest test_metrics_frontends.py -v
 ```
 

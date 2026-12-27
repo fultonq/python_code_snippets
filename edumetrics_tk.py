@@ -19,12 +19,13 @@ from __future__ import annotations
 import argparse
 import json
 import sys
-from typing import List, Optional, Sequence, Tuple
+from typing import Callable, List, Optional, Sequence, Tuple
 
 import tkinter as tk
 from tkinter import messagebox, ttk
 
 from edumetrics.data import build_ccps_district
+from edumetrics.models import District
 from edumetrics.metrics import (
     curriculum_audit,
     district_summary,
@@ -91,14 +92,26 @@ class SortableTable(ttk.Frame):
 
 
 class MetricsApp(tk.Tk):
-    """Main window: KPI banner, notebook of tables, status bar."""
+    """
+    Main window: KPI banner, notebook of tables, status bar.
 
-    def __init__(self, seed: int = 2026) -> None:
+    `district_factory` is any callable mapping a seed to a District —
+    the synthetic generator by default, the faker generator with
+    --faker, or a SIS/CSV loader in production. The window never
+    builds data itself, so swapping the source needs no edits here.
+    """
+
+    def __init__(
+        self,
+        seed: int = 2026,
+        district_factory: Callable[[int], District] = build_ccps_district,
+    ) -> None:
         super().__init__()
         self.title("Charles County Public Schools — Metrics")
         self.geometry("1150x640")
         self.seed = seed
-        self.district = build_ccps_district(seed=seed)
+        self.district_factory = district_factory
+        self.district = district_factory(seed)
 
         self.kpi_var = tk.StringVar()
         ttk.Label(self, textvariable=self.kpi_var, padding=8).pack(fill="x")
@@ -170,7 +183,7 @@ class MetricsApp(tk.Tk):
 
     def reload(self) -> None:
         self.seed += 1
-        self.district = build_ccps_district(seed=self.seed)
+        self.district = self.district_factory(self.seed)
         self.refresh_all()
 
     def export(self) -> None:
@@ -190,9 +203,20 @@ class MetricsApp(tk.Tk):
 def main(argv: Optional[Sequence[str]] = None) -> int:
     parser = argparse.ArgumentParser(description="CCPS metrics desktop dashboard")
     parser.add_argument("--seed", type=int, default=2026)
+    parser.add_argument(
+        "--faker",
+        action="store_true",
+        help="generate people with the faker package (all 24 CCPS buildings)",
+    )
     args = parser.parse_args(list(argv) if argv is not None else None)
+    if args.faker:
+        from edumetrics.faker_data import build_ccps_district_faker
+
+        factory = build_ccps_district_faker
+    else:
+        factory = build_ccps_district
     try:
-        app = MetricsApp(seed=args.seed)
+        app = MetricsApp(seed=args.seed, district_factory=factory)
     except tk.TclError as exc:
         print(
             f"Could not open a display ({exc}). "

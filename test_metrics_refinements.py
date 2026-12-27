@@ -43,6 +43,14 @@ def _student(sid, present, pre, post, level, gpa=3.0, school="HS-X"):
     return student
 
 
+def _full_student(sid, present, pre, post, level, gpa=3.0):
+    """A student assessed in all three subjects (for whole-district paths)."""
+    student = _student(sid, present, pre, post, level, gpa)
+    student.assessments["Math"] = AssessmentResult("Math", pre, post, level)
+    student.assessments["Science"] = AssessmentResult("Science", pre, post, level)
+    return student
+
+
 def _district_with(students):
     district = District(name="Fixture")
     district.add_school(School("HS-X", "Fixture High", "HS", 500))
@@ -207,10 +215,29 @@ class DataQualityTests(unittest.TestCase):
 
 
 class RefinedCliTests(unittest.TestCase):
+    """
+    CLI commands run against an injected three-student fixture district,
+    so these tests never build the full synthetic district.
+    """
+
+    def setUp(self) -> None:
+        self.district = _district_with(
+            [
+                _full_student("S-1", 180, 60, 80, 4, gpa=3.8),
+                _full_student("S-2", 150, 50, 55, 2, gpa=2.4),
+                _full_student("S-3", 171, 40, 42, 3, gpa=3.0),
+            ]
+        )
+        self.factory_seeds: list = []
+
+    def _factory(self, seed: int):
+        self.factory_seeds.append(seed)
+        return self.district
+
     def _run(self, *argv):
         buffer = io.StringIO()
         with redirect_stdout(buffer):
-            status = main(list(argv))
+            status = main(list(argv), district_factory=self._factory)
         return status, buffer.getvalue()
 
     def test_stars_command(self) -> None:
@@ -218,16 +245,30 @@ class RefinedCliTests(unittest.TestCase):
         self.assertEqual(status, 0)
         self.assertIn("star rating", output)
         self.assertIn("★", output)
+        self.assertIn("Fixture High", output)
 
     def test_staff_command(self) -> None:
         status, output = self._run("staff")
         self.assertEqual(status, 0)
         self.assertIn("Staffing health", output)
+        self.assertIn("Fixture High", output)
 
     def test_quality_command(self) -> None:
         status, output = self._run("quality")
         self.assertEqual(status, 0)
         self.assertIn("verdict: CLEAN", output)
+
+    def test_factory_receives_cli_seed(self) -> None:
+        status, _output = self._run("--seed", "7", "district")
+        self.assertEqual(status, 0)
+        self.assertEqual(self.factory_seeds, [7])
+
+    def test_default_factory_still_used_when_not_injected(self) -> None:
+        buffer = io.StringIO()
+        with redirect_stdout(buffer):
+            status = main(["quality"])
+        self.assertEqual(status, 0)
+        self.assertIn("verdict: CLEAN", buffer.getvalue())
 
 
 class ViewIntegrationTests(unittest.TestCase):

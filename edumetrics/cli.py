@@ -14,7 +14,7 @@ from __future__ import annotations
 import argparse
 import json
 import sys
-from typing import Any, Dict, Optional, Sequence
+from typing import Any, Callable, Dict, Optional, Sequence
 
 from edumetrics.data import build_ccps_district
 from edumetrics.metrics import (
@@ -197,16 +197,34 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
-def main(argv: Optional[Sequence[str]] = None) -> int:
+# A district factory takes a seed and returns a validated District.
+DistrictFactory = Callable[[int], District]
+
+
+def _default_factory(use_faker: bool) -> DistrictFactory:
+    if use_faker:
+        from edumetrics.faker_data import build_ccps_district_faker
+
+        return build_ccps_district_faker
+    return build_ccps_district
+
+
+def main(
+    argv: Optional[Sequence[str]] = None,
+    district_factory: Optional[DistrictFactory] = None,
+) -> int:
+    """
+    Run the CLI.
+
+    `district_factory` lets callers (tests, a future SIS/CSV loader)
+    supply their own data source; when omitted, the synthetic generator
+    is used, or the faker generator with --faker.
+    """
     parser = build_parser()
     try:
         args = parser.parse_args(list(argv) if argv is not None else None)
-        if args.faker:
-            from edumetrics.faker_data import build_ccps_district_faker
-
-            district = build_ccps_district_faker(seed=args.seed)
-        else:
-            district = build_ccps_district(seed=args.seed)
+        factory = district_factory or _default_factory(args.faker)
+        district = factory(args.seed)
         command = args.command or "district"
         if command == "district":
             _show_district(district)

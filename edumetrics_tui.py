@@ -17,7 +17,7 @@ from __future__ import annotations
 import argparse
 import json
 import sys
-from typing import Optional, Sequence
+from typing import Callable, Optional, Sequence
 
 from textual.app import App, ComposeResult
 from textual.binding import Binding
@@ -31,7 +31,7 @@ from edumetrics.metrics import (
     equity_gaps,
     teacher_report,
 )
-from edumetrics.models import SUBJECTS
+from edumetrics.models import District, SUBJECTS
 from edumetrics.views import (
     curriculum_table,
     district_kpis,
@@ -75,10 +75,20 @@ class CCPSDashboard(App):
         Binding("q", "quit", "Quit"),
     ]
 
-    def __init__(self, seed: int = 2026) -> None:
+    def __init__(
+        self,
+        seed: int = 2026,
+        district_factory: Callable[[int], District] = build_ccps_district,
+    ) -> None:
+        """
+        `district_factory` maps a seed to a District — the synthetic
+        generator by default, the faker generator with --faker, or a
+        SIS/CSV loader in production.
+        """
         super().__init__()
         self.seed = seed
-        self.district = build_ccps_district(seed=seed)
+        self.district_factory = district_factory
+        self.district = district_factory(seed)
 
     def compose(self) -> ComposeResult:
         yield Header(show_clock=True)
@@ -117,7 +127,7 @@ class CCPSDashboard(App):
 
     def action_reload(self) -> None:
         self.seed += 1
-        self.district = build_ccps_district(seed=self.seed)
+        self.district = self.district_factory(self.seed)
         self.refresh_data()
         self.notify(f"reloaded with seed {self.seed}")
 
@@ -137,8 +147,19 @@ class CCPSDashboard(App):
 def main(argv: Optional[Sequence[str]] = None) -> int:
     parser = argparse.ArgumentParser(description="CCPS metrics terminal dashboard")
     parser.add_argument("--seed", type=int, default=2026)
+    parser.add_argument(
+        "--faker",
+        action="store_true",
+        help="generate people with the faker package (all 24 CCPS buildings)",
+    )
     args = parser.parse_args(list(argv) if argv is not None else None)
-    CCPSDashboard(seed=args.seed).run()
+    if args.faker:
+        from edumetrics.faker_data import build_ccps_district_faker
+
+        factory = build_ccps_district_faker
+    else:
+        factory = build_ccps_district
+    CCPSDashboard(seed=args.seed, district_factory=factory).run()
     return 0
 
 
