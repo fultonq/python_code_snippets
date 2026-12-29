@@ -1,0 +1,95 @@
+{% extends "base.html" %}
+{% block title %}{{ course.code }}{% endblock %}
+
+{% block content %}
+<article class="stack rise">
+  <header class="section-head">
+    <div>
+      <p class="code tiny" style="color:var(--amber-deep);font-weight:700;letter-spacing:.06em;text-transform:uppercase;margin:0">{{ course.code }} · {{ course.format }}</p>
+      <h1>{{ course.title }}</h1>
+      <div class="meta-row">
+        <span>{{ course.duration_hours }} hours</span>
+        <span>{{ course.price }}</span>
+        <span>Max {{ course.max_students }} students</span>
+      </div>
+    </div>
+    <a class="btn btn-ghost" href="{{ url_for('courses') }}">All courses</a>
+  </header>
+
+  <div class="split">
+    <section class="panel">
+      <h2>About this course</h2>
+      <p>{{ course.description }}</p>
+      <p><strong>Prerequisites</strong><br>{{ course.prerequisites }}</p>
+      <p><strong>Objectives</strong><br>{{ course.objectives }}</p>
+      <h2>Modules covered</h2>
+      <ol class="modules">
+        {% for m in course.modules %}
+        <li><strong>{{ m.title }}</strong> ({{ m.hours }}h)<br><span class="muted tiny">{{ m.summary }}</span></li>
+        {% endfor %}
+      </ol>
+    </section>
+    <aside class="panel">
+      <h2>Instructors</h2>
+      {% for i in course.instructors[:4] %}
+        <p>
+          <strong>{{ i.name }}</strong><br>
+          <span class="tiny">{{ i.title }} · {{ i.credentials }}</span><br>
+          <span class="muted tiny">{{ i.specialties }}</span>
+        </p>
+      {% else %}
+        <p class="muted">Instructor assignments appear once offerings are scheduled.</p>
+      {% endfor %}
+    </aside>
+  </div>
+
+  <section class="panel">
+    <h2>Schedule &amp; registration</h2>
+    <table>
+      <thead>
+        <tr>
+          <th>Dates</th>
+          <th>Enrollment</th>
+          <th>Location</th>
+          <th>Price</th>
+          <th>Seats</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for o in course.offerings %}
+        <tr>
+          <td>{{ o.start_date }} → {{ o.end_date }}</td>
+          <td>
+            {{ o.enroll_open }} → {{ o.enroll_close }}
+            {% if o.enrollment_open %}
+              <span class="badge open">Open</span>
+            {% else %}
+              <span class="badge closed">Closed</span>
+            {% endif %}
+          </td>
+          <td>{{ o.location_name }}, {{ o.city }}</td>
+          <td>{{ o.price }}</td>
+          <td>{{ o.seats_remaining }}</td>
+          <td>
+            {% if o.id in enrolled_offering_ids %}
+              <span class="badge">Registered</span>
+            {% elif o.can_register %}
+              {% if current_student %}
+              <form method="post" action="{{ url_for('register', offering_id=o.id) }}">
+                <button class="btn btn-accent btn-sm" type="submit">Register</button>
+              </form>
+              {% else %}
+              <a class="btn btn-ghost btn-sm" href="{{ url_for('sign_in', next=request.path) }}">Sign in to register</a>
+              {% endif %}
+            {% else %}
+              <span class="muted tiny">Unavailable</span>
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </section>
+</article>
+{% endblock %}
