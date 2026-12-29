@@ -1,0 +1,52 @@
+# Professional Training & Certification (Tcl/Tk + C++23)
+
+Desktop catalog aligned to the 12-entity ERD: location, course, course_module,
+course_offering, instructor, teaching_assignment, student, enrollment,
+certificate, attendance, assessment_result, payment.
+
+UI is Tcl/Tk; domain and persistence are C++23 behind SOLID ports.
+
+## SOLID layout
+
+| Principle | Application |
+|-----------|-------------|
+| **S**ingle Responsibility | Migrator, repositories, outcomes repo, seeder, catalog service, Tcl bridge |
+| **O**pen/Closed | `IDataSeeder` / repository ports — swap strategies without rewriting callers |
+| **L**iskov Substitution | SQLite adapters substitutable for port interfaces |
+| **I**nterface Segregation | Narrow ports (`ICourseRepository`, `IEnrollmentOutcomesRepository`, `ICatalogService`) |
+| **D**ependency Inversion | App/seeder depend on ports; `CompositionRoot` wires concretes |
+
+## ERD inventory (3 years → 1669 rows)
+
+| Entity | Count |
+|--------|------:|
+| location | 12 |
+| instructor | 40 |
+| course | 24 |
+| course_module | 96 |
+| course_offering (2024–2026) | 144 |
+| teaching_assignment | 180 |
+| student (150 active + 100 former) | 250 |
+| enrollment | 320 |
+| certificate | 120 |
+| attendance | 200 |
+| assessment_result | 163 |
+| payment | 120 |
+| **Total** | **1669** |
+
+## Build
+
+```bash
+cmake -S training -B training/build -DCMAKE_BUILD_TYPE=Release
+cmake --build training/build -j
+ctest --test-dir training/build --output-on-failure
+```
+
+## Seed & run
+
+```bash
+./training/build/train_seed training/data/training.db
+./training/build/train_app training/data/training.db
+```
+
+`train_app` needs a display. Headless checks: `train_seed` and `train_test_seed`.
