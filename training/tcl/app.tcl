@@ -108,7 +108,7 @@ proc set_text {widget content} {
 proc load_courses {} {
   .top.courses.tree delete [.top.courses.tree children {}]
   foreach row [::train::courses] {
-    .top.courses.tree insert {} end -iid [dict get $row code] -values [list \
+    .top.courses.tree insert {} end -id [dict get $row code] -values [list \
       [dict get $row code] \
       [dict get $row title] \
       "[dict get $row duration_hours]h" \
@@ -149,7 +149,7 @@ proc on_course_select {} {
   .top.offerings.tree delete [.top.offerings.tree children {}]
   foreach o [::train::offerings $sel] {
     set enroll "[dict get $o enroll_open] → [dict get $o enroll_close]"
-    .top.offerings.tree insert {} end -iid [dict get $o id] -values [list \
+    .top.offerings.tree insert {} end -id [dict get $o id] -values [list \
       [dict get $o id] \
       [dict get $o start] \
       [dict get $o end] \
