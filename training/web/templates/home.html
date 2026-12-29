@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block title %}{{ brand }}{% endblock %}
+
+{% block hero %}
+<section class="hero">
+  <div class="hero-inner">
+    <p class="tiny" style="letter-spacing:0.08em;text-transform:uppercase;opacity:.75;margin:0 0 .6rem">Learner self-service</p>
+    <h1 class="brand-mark">{{ brand }}</h1>
+    <p>Manage your account, register for professional training, and pay course fees — online. Staff continue to run scheduling and certification from the desktop console.</p>
+    <div class="hero-actions">
+      <a class="btn btn-accent" href="{{ url_for('courses') }}">Browse courses</a>
+      {% if current_student %}
+        <a class="btn btn-ghost" href="{{ url_for('account') }}" style="border-color:rgba(255,255,255,.35);color:#fff">My account</a>
+      {% else %}
+        <a class="btn btn-ghost" href="{{ url_for('sign_in') }}" style="border-color:rgba(255,255,255,.35);color:#fff">Sign in</a>
+      {% endif %}
+    </div>
+  </div>
+</section>
+{% endblock %}
+
+{% block content %}
+<div class="section-head rise">
+  <div>
+    <h2>Featured courses</h2>
+    <p class="muted tiny">Catalog prices · modules and enrollment windows on each course page</p>
+  </div>
+  <a href="{{ url_for('courses') }}">View all</a>
+</div>
+<div class="course-grid">
+  {% for c in featured %}
+  <a class="course-link rise" href="{{ url_for('course_detail', code=c.code) }}">
+    <div class="code">{{ c.code }}</div>
+    <h3>{{ c.title }}</h3>
+    <div class="meta-row">
+      <span>{{ c.duration_hours }}h</span>
+      <span>{{ c.format }}</span>
+      <span>{{ c.price }}</span>
+    </div>
+  </a>
+  {% endfor %}
+</div>
+{% endblock %}

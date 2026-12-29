@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}{{ brand }}{% endblock %} · learner portal</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/pathway.css') }}">
+</head>
+<body>
+  <header class="site-header">
+    <nav class="nav">
+      <a class="brand" href="{{ url_for('home') }}">{{ brand }}<span>.</span></a>
+      <ul class="nav-links">
+        <li><a href="{{ url_for('courses') }}">Courses</a></li>
+        {% if current_student %}
+          <li><a href="{{ url_for('account') }}">Account</a></li>
+          <li><a href="{{ url_for('payments') }}">Payments</a></li>
+          <li>
+            <form action="{{ url_for('sign_out') }}" method="post" style="display:inline">
+              <button class="btn btn-ghost btn-sm" type="submit">Sign out</button>
+            </form>
+          </li>
+        {% else %}
+          <li><a class="btn btn-primary btn-sm" href="{{ url_for('sign_in') }}">Sign in</a></li>
+        {% endif %}
+      </ul>
+    </nav>
+  </header>
+
+  {% block hero %}{% endblock %}
+
+  <main>
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        <div class="flash-wrap">
+          {% for category, message in messages %}
+            <div class="flash {{ category }}">{{ message }}</div>
+          {% endfor %}
+        </div>
+      {% endif %}
+    {% endwith %}
+    {% block content %}{% endblock %}
+  </main>
+
+  <footer class="site-footer">
+    Self-service learner portal · staff operations use the Tcl/Tk desktop app ·
+    portal date {{ portal_as_of }}
+  </footer>
+</body>
+</html>

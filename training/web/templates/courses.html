@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}Courses{% endblock %}
+
+{% block content %}
+<div class="section-head rise">
+  <div>
+    <h1>Course catalog</h1>
+    <p class="muted">Register from an offering page when enrollment is open and seats remain.</p>
+  </div>
+</div>
+<div class="course-grid">
+  {% for c in courses %}
+  <a class="course-link rise" href="{{ url_for('course_detail', code=c.code) }}">
+    <div class="code">{{ c.code }}</div>
+    <h3>{{ c.title }}</h3>
+    <div class="meta-row">
+      <span>{{ c.duration_hours }}h</span>
+      <span>{{ c.format }}</span>
+      <span>{{ c.price }}</span>
+    </div>
+  </a>
+  {% endfor %}
+</div>
+{% endblock %}

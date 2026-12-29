@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}Edit account{% endblock %}
+
+{% block content %}
+<section class="panel rise" style="max-width:520px">
+  <h2>Update account</h2>
+  <p class="muted tiny">Student ID {{ profile.external_id }} stays fixed.</p>
+  <form method="post">
+    <label>Display name
+      <input name="name" required value="{{ profile.name }}">
+    </label>
+    <label>Email
+      <input name="email" type="email" required value="{{ profile.email }}">
+    </label>
+    <div class="form-actions">
+      <button class="btn btn-primary" type="submit">Save</button>
+      <a class="btn btn-ghost" href="{{ url_for('account') }}">Cancel</a>
+    </div>
+  </form>
+</section>
+{% endblock %}

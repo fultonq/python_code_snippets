@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% block title %}Account{% endblock %}
+
+{% block content %}
+<div class="section-head rise">
+  <div>
+    <h1>Your account</h1>
+    <p class="muted">{{ profile.external_id }} · {{ profile.status }}</p>
+  </div>
+  <a class="btn btn-ghost" href="{{ url_for('account_edit') }}">Edit profile</a>
+</div>
+
+<div class="split rise">
+  <section class="panel">
+    <h2>Profile</h2>
+    <p><strong>{{ profile.name }}</strong><br>{{ profile.email }}</p>
+    <p class="tiny muted">Learner since {{ profile.enrolled_since }}</p>
+  </section>
+  <section class="panel">
+    <h2>Fees due</h2>
+    {% if due %}
+      <p>{{ due|length }} enrollment(s) awaiting payment.</p>
+      <a class="btn btn-accent btn-sm" href="{{ url_for('payments') }}">Pay fees</a>
+    {% else %}
+      <p class="muted">No outstanding balances.</p>
+    {% endif %}
+  </section>
+</div>
+
+<section class="panel rise">
+  <h2>Registrations</h2>
+  {% if enrollments %}
+  <table>
+    <thead>
+      <tr><th>Course</th><th>Dates</th><th>Status</th><th>Price</th><th>Balance</th></tr>
+    </thead>
+    <tbody>
+      {% for e in enrollments %}
+      <tr>
+        <td><strong>{{ e.code }}</strong><br><span class="tiny muted">{{ e.title }}</span></td>
+        <td>{{ e.start_date }} → {{ e.end_date }}</td>
+        <td>{{ e.status }}</td>
+        <td>{{ e.price }}</td>
+        <td>{% if e.balance_due %}<span class="badge">Due</span>{% else %}<span class="muted tiny">Settled / N/A</span>{% endif %}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p class="muted">No registrations yet. <a href="{{ url_for('courses') }}">Browse courses</a>.</p>
+  {% endif %}
+</section>
+{% endblock %}

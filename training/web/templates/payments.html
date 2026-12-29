@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% block title %}Payments{% endblock %}
+
+{% block content %}
+<div class="section-head rise">
+  <div>
+    <h1>Fees &amp; payments</h1>
+    <p class="muted">Pay outstanding course fees or review settlement history.</p>
+  </div>
+</div>
+
+<section class="panel rise">
+  <h2>Outstanding</h2>
+  {% if due %}
+  <table>
+    <thead>
+      <tr><th>Course</th><th>Dates</th><th>Amount</th><th>Pay with</th></tr>
+    </thead>
+    <tbody>
+      {% for e in due %}
+      <tr>
+        <td><strong>{{ e.code }}</strong><br><span class="tiny muted">{{ e.title }}</span></td>
+        <td>{{ e.start_date }} → {{ e.end_date }}</td>
+        <td>{{ e.price }}</td>
+        <td>
+          <form method="post" action="{{ url_for('pay', enrollment_id=e.id) }}" style="display:flex;gap:.4rem;flex-wrap:wrap;align-items:center">
+            <select name="method" aria-label="Payment method">
+              <option value="card">Card</option>
+              <option value="invoice">Invoice</option>
+              <option value="voucher">Voucher</option>
+            </select>
+            <button class="btn btn-accent btn-sm" type="submit">Pay</button>
+          </form>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p class="muted">Nothing due. Register for a course with open enrollment to create a fee.</p>
+  {% endif %}
+</section>
+
+<section class="panel rise">
+  <h2>Payment history</h2>
+  {% if history %}
+  <table>
+    <thead>
+      <tr><th>Date</th><th>Course</th><th>Amount</th><th>Method</th><th>Status</th></tr>
+    </thead>
+    <tbody>
+      {% for p in history %}
+      <tr>
+        <td>{{ p.paid_on }}</td>
+        <td>{{ p.code }} · {{ p.title }}</td>
+        <td>{{ p.amount }}</td>
+        <td>{{ p.method }}</td>
+        <td>{{ p.status }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p class="muted">No payments recorded yet.</p>
+  {% endif %}
+</section>
+{% endblock %}

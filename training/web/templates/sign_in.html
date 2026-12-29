@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}Sign in{% endblock %}
+
+{% block content %}
+<div class="split rise">
+  <section class="panel">
+    <h2>Sign in to {{ brand }}</h2>
+    <p class="muted">Use your learner email or student ID from the training roster (active accounts only).</p>
+    <form method="post">
+      <label>Email or student ID
+        <input name="identity" required placeholder="Avery.Jackson1@learners.example or STU-0001" autofocus>
+      </label>
+      <div class="form-actions">
+        <button class="btn btn-primary" type="submit">Continue</button>
+      </div>
+    </form>
+  </section>
+  <aside class="panel">
+    <h2>Demo accounts</h2>
+    <p class="muted">Seeded active learners work with the shared catalog database:</p>
+    <ul>
+      <li><code>STU-0001</code> · Avery.Jackson1@learners.example</li>
+      <li><code>STU-0002</code> · Blake.Robinson2@learners.example</li>
+      <li><code>STU-0003</code> · Cameron.Wright3@learners.example</li>
+    </ul>
+    <p class="tiny muted">Portal date {{ portal_as_of }} opens March 2026 enrollment windows from the 3-year seed.</p>
+  </aside>
+</div>
+{% endblock %}

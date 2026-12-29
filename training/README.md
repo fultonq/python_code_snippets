@@ -4,7 +4,11 @@ Desktop catalog aligned to the 12-entity ERD: location, course, course_module,
 course_offering, instructor, teaching_assignment, student, enrollment,
 certificate, attendance, assessment_result, payment.
 
-UI is Tcl/Tk; domain and persistence are C++23 behind SOLID ports.
+**Tcl/Tk desktop** (`train_app`) is the internal staff/admin console.
+**Web portal** (`training/web`) is the learner self-service frontend (account,
+registration, fee payment) over the same SQLite ERD.
+
+Domain and persistence for the desktop path are C++23 behind SOLID ports.
 
 ## SOLID layout
 
@@ -53,3 +57,20 @@ ctest --test-dir training/build --output-on-failure
 Existing databases are preserved by default (idempotent seed). Pass `--reset`
 to delete and recreate. `train_app` needs a display. Headless checks:
 `train_seed` and `train_test_seed`.
+
+## Learner web portal (self-service)
+
+```bash
+pip install -r training/web/requirements.txt
+# Optional: TRAIN_WEB_AS_OF opens enrollment windows from the 3-year seed
+TRAIN_WEB_DB=training/data/training.db TRAIN_WEB_AS_OF=2026-02-01 \
+  TRAIN_WEB_HOST=0.0.0.0 TRAIN_WEB_PORT=5080 \
+  python3 training/web/app.py
+```
+
+Open `http://127.0.0.1:5080`. Demo sign-in: `STU-0001` or
+`Avery.Jackson1@learners.example`.
+
+```bash
+python3 -m unittest training/web/tests/test_self_service.py -v
+```
