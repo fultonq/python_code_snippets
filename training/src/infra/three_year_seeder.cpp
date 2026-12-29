@@ -26,20 +26,41 @@ T require(std::expected<T, domain::Error> result) {
   return std::move(*result);
 }
 
-const std::array<const char*, 12> kLocationNames = {
-    "GridPlus Training Centre",
-    "The SATISOFT Building",
-    "Capital City Learning Hub",
-    "Riverside Professional Campus",
-    "Northbridge Tech Hall",
-    "Harborview Certification Center",
-    "Midtown Skills Studio",
-    "Eastgate Conference Annex",
-    "Summit Corporate Academy",
-    "Lakeview Training Pavilion",
-    "Union Square Institute",
-    "Pioneer Plaza Labs",
+struct SeedLocation {
+  const char* name;
+  const char* line1;
+  const char* line2;
+  const char* city;    // "City, ST"
+  const char* postal;  // ZIP
 };
+
+// 12 venues across NJ, MD, MA, NY, PA, VA, NC, GA, FL, CT, DC (NY twice).
+const std::array<SeedLocation, 12> kLocations = {{
+    {"Princeton Training Center", "101 College Road West", "Suite 200",
+     "Princeton, NJ", "08540"},
+    {"Baltimore Harbor Learning Hub", "401 E Pratt Street", "Floor 8",
+     "Baltimore, MD", "21202"},
+    {"Boston Seaport Academy", "50 Northern Avenue", "", "Boston, MA",
+     "02210"},
+    {"Manhattan Midtown Institute", "350 Fifth Avenue", "Suite 4200",
+     "New York, NY", "10118"},
+    {"Philadelphia Market Hall", "30 S 15th Street", "", "Philadelphia, PA",
+     "19102"},
+    {"Tysons Corner Skills Studio", "7900 Tysons One Place", "Suite 1100",
+     "McLean, VA", "22102"},
+    {"Research Triangle Campus", "800 Park Offices Drive", "", "Durham, NC",
+     "27709"},
+    {"Atlanta Midtown Labs", "1180 Peachtree Street NE", "Floor 12",
+     "Atlanta, GA", "30309"},
+    {"Tampa Bay Certification Center", "401 E Jackson Street", "Suite 2400",
+     "Tampa, FL", "33602"},
+    {"Hartford Capitol Annex", "185 Asylum Street", "", "Hartford, CT",
+     "06103"},
+    {"Washington DC Metro Academy", "1101 K Street NW", "Suite 700",
+     "Washington, DC", "20005"},
+    {"Brooklyn Tech Pavilion", "25 Kent Avenue", "Building A",
+     "Brooklyn, NY", "11249"},
+}};
 
 const std::array<const char*, 24> kCourseTitles = {
     "An introduction to GRIDPLUS",
@@ -147,12 +168,13 @@ ThreeYearCatalogSeeder::seed() {
     std::vector<domain::Location> location_rows;
     location_rows.reserve(targets_.locations);
     for (int i = 0; i < targets_.locations; ++i) {
+      const auto& seed = kLocations[static_cast<std::size_t>(i)];
       domain::Location loc;
-      loc.name = kLocationNames[static_cast<std::size_t>(i)];
-      loc.line1 = std::to_string(100 + i * 17) + " Central Street";
-      loc.line2 = (i % 2 == 0) ? "Suite " + std::to_string(200 + i) : "";
-      loc.city = "Capital City";
-      loc.postal = "CC" + std::to_string(10 + i) + " " + std::to_string(50 + i);
+      loc.name = seed.name;
+      loc.line1 = seed.line1;
+      loc.line2 = seed.line2;
+      loc.city = seed.city;
+      loc.postal = seed.postal;
       location_rows.push_back(require(locations_.insert(loc)));
     }
 

@@ -84,6 +84,29 @@ int main() {
         std::cerr << "instructors_for_offering empty\n";
         ++failures;
       }
+      auto loc = root.catalog().location_for_offering(offs->front().id);
+      if (!loc) {
+        std::cerr << "location_for_offering failed\n";
+        ++failures;
+      } else {
+        const std::string& city = loc->city;
+        const bool corridor =
+            city.find(", NJ") != std::string::npos ||
+            city.find(", MD") != std::string::npos ||
+            city.find(", MA") != std::string::npos ||
+            city.find(", NY") != std::string::npos ||
+            city.find(", PA") != std::string::npos ||
+            city.find(", VA") != std::string::npos ||
+            city.find(", NC") != std::string::npos ||
+            city.find(", GA") != std::string::npos ||
+            city.find(", FL") != std::string::npos ||
+            city.find(", CT") != std::string::npos ||
+            city.find(", DC") != std::string::npos;
+        if (!corridor) {
+          std::cerr << "location not in corridor: " << city << '\n';
+          ++failures;
+        }
+      }
     }
   }
 

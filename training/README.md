@@ -24,7 +24,7 @@ Domain and persistence for the desktop path are C++23 behind SOLID ports.
 
 | Entity | Count |
 |--------|------:|
-| location | 12 |
+| location (NJ, MD, MA, NY, PA, VA, NC, GA, FL, CT, DC) | 12 |
 | instructor | 40 |
 | course | 24 |
 | course_module | 96 |
