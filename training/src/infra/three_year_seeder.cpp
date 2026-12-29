@@ -7,6 +7,7 @@
 #include <cstdio>
 #include <random>
 #include <stdexcept>
+#include <unordered_map>
 #include <unordered_set>
 #include <vector>
 
@@ -320,6 +321,12 @@ ThreeYearCatalogSeeder::seed() {
         0, offering_rows.size() - 1);
     std::unordered_set<std::uint64_t> seen;
     seen.reserve(static_cast<std::size_t>(targets_.enrollments) * 2);
+    std::unordered_map<std::int64_t, domain::CourseOffering> offerings_by_id;
+    offerings_by_id.reserve(offering_rows.size());
+    for (const auto& off : offering_rows) {
+      offerings_by_id.emplace(off.id, off);
+    }
+
     std::vector<domain::Enrollment> enrollment_rows;
     enrollment_rows.reserve(targets_.enrollments);
 
@@ -355,7 +362,12 @@ ThreeYearCatalogSeeder::seed() {
           domain::Error::validation("enrollment count mismatch"));
     }
 
-    // Certificates from certified/completed enrollments.
+    auto offering_for = [&](const domain::Enrollment& e)
+        -> const domain::CourseOffering& {
+      return offerings_by_id.at(e.course_offering_id);
+    };
+
+    // Certificates issued on/after the linked offering's end date.
     int certs = 0;
     for (const auto& e : enrollment_rows) {
       if (certs >= targets_.certificates) break;
@@ -363,57 +375,68 @@ ThreeYearCatalogSeeder::seed() {
           e.status != domain::EnrollmentStatus::Completed) {
         continue;
       }
+      const auto& off = offering_for(e);
       domain::Certificate c;
       c.enrollment_id = e.id;
       char num[24];
       std::snprintf(num, sizeof(num), "CERT-2026-%05d", certs + 1);
       c.certificate_number = num;
-      c.issued_on = e.booked_on + std::chrono::days{45};
+      c.issued_on = off.end + std::chrono::days{1};
       c.credential_name = "Professional Training Certificate";
       require(outcomes_.insert_certificate(c));
       ++certs;
     }
-    // Top up certificates if needed from any enrollment.
     for (std::size_t i = 0;
          certs < targets_.certificates && i < enrollment_rows.size(); ++i) {
       if (enrollment_rows[i].status == domain::EnrollmentStatus::Certified ||
           enrollment_rows[i].status == domain::EnrollmentStatus::Completed) {
         continue;
       }
+      const auto& off = offering_for(enrollment_rows[i]);
       domain::Certificate c;
       c.enrollment_id = enrollment_rows[i].id;
       char num[24];
       std::snprintf(num, sizeof(num), "CERT-2026-%05d", certs + 1);
       c.certificate_number = num;
-      c.issued_on = enrollment_rows[i].booked_on + std::chrono::days{60};
+      c.issued_on = off.end + std::chrono::days{1};
       c.credential_name = "Professional Training Certificate";
       require(outcomes_.insert_certificate(c));
       ++certs;
     }
 
+    // Attendance sessions fall on the offering calendar span.
     int att = 0;
     while (att < targets_.attendance) {
       const auto& e =
           enrollment_rows[static_cast<std::size_t>(att) % enrollment_rows.size()];
+      const auto& off = offering_for(e);
+      const auto span_days =
+          std::max(1, static_cast<int>((off.end - off.start).count()));
       domain::Attendance a;
       a.enrollment_id = e.id;
-      a.session_date = e.booked_on + std::chrono::days{7 + (att % 14)};
+      a.session_date = off.start + std::chrono::days{att % span_days};
       a.status = kAttend[att % kAttend.size()];
       require(outcomes_.insert_attendance(a));
       ++att;
     }
 
+    // Assessments recorded during the offering window.
     int assessments = 0;
     while (assessments < targets_.assessment_results) {
       const auto& e = enrollment_rows[static_cast<std::size_t>(assessments) %
                                       enrollment_rows.size()];
+      const auto& off = offering_for(e);
+      const auto span_days =
+          std::max(1, static_cast<int>((off.end - off.start).count()));
       domain::AssessmentResult r;
       r.enrollment_id = e.id;
-      r.assessment_name =
-          (assessments % 2 == 0) ? "Module Quiz" : "Capstone Practical";
+      const bool capstone = assessments % 2 != 0;
+      r.assessment_name = capstone ? "Capstone Practical" : "Module Quiz";
       r.max_score = 100.0;
       r.score = 55.0 + static_cast<double>(rng() % 46);
-      r.recorded_on = e.booked_on + std::chrono::days{21};
+      r.recorded_on =
+          capstone ? off.end
+                   : off.start + std::chrono::days{(assessments % span_days)};
       require(outcomes_.insert_assessment(r));
       ++assessments;
     }
@@ -432,20 +455,21 @@ ThreeYearCatalogSeeder::seed() {
       ++pays;
     }
 
-    uow_.commit();
-
     auto counts = snapshot(locations_, instructors_, courses_, offerings_,
                            students_, enrollments_, outcomes_);
-    if (counts.primary_total() != 1669) {
+    if (counts.primary_total() != 1669 ||
+        counts.teaching_assignments != targets_.teaching_assignments ||
+        counts.certificates != targets_.certificates ||
+        counts.attendance != targets_.attendance ||
+        counts.assessment_results != targets_.assessment_results ||
+        counts.payments != targets_.payments) {
+      uow_.rollback();
       return std::unexpected(domain::Error::validation(
-          "primary total is " + std::to_string(counts.primary_total()) +
-          ", expected 1669"));
+          "seed inventory mismatch before commit (primary_total=" +
+          std::to_string(counts.primary_total()) + ")"));
     }
-    if (counts.teaching_assignments != targets_.teaching_assignments ||
-        counts.certificates != targets_.certificates) {
-      return std::unexpected(domain::Error::validation(
-          "assignment/certificate target mismatch"));
-    }
+
+    uow_.commit();
     return counts;
   } catch (const std::exception& ex) {
     try {

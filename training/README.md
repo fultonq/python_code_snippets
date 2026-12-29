@@ -46,7 +46,10 @@ ctest --test-dir training/build --output-on-failure
 
 ```bash
 ./training/build/train_seed training/data/training.db
+./training/build/train_seed --reset training/data/training.db   # recreate
 ./training/build/train_app training/data/training.db
 ```
 
-`train_app` needs a display. Headless checks: `train_seed` and `train_test_seed`.
+Existing databases are preserved by default (idempotent seed). Pass `--reset`
+to delete and recreate. `train_app` needs a display. Headless checks:
+`train_seed` and `train_test_seed`.

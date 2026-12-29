@@ -167,6 +167,19 @@ proc on_course_select {} {
   }
 }
 
+proc offering_price {offeringId courseCode} {
+  foreach o [::train::offerings $courseCode] {
+    if {[dict get $o id] == $offeringId} {
+      if {[dict exists $o price_override]} {
+        return "[dict get $o price_override] (offering override)"
+      }
+      break
+    }
+  }
+  set detail [::train::course_detail $courseCode]
+  return "[dict get $detail price] (catalog)"
+}
+
 proc on_offering_select {} {
   set sel [.top.offerings.tree selection]
   if {$sel eq ""} { return }
@@ -179,6 +192,7 @@ proc on_offering_select {} {
     append locBody "[dict get $loc line2]\n"
   }
   append locBody "[dict get $loc city]\n[dict get $loc postal]\n"
+  append locBody "\nPrice: [offering_price $sel $::selectedCourse]\n"
   set_text .bottom.side.loc.text $locBody
 
   set instBody ""
@@ -192,7 +206,7 @@ proc on_offering_select {} {
     set instBody "No instructors linked to this offering."
   }
   set_text .bottom.side.inst.text $instBody
-  .status configure -text "Course $::selectedCourse · Offering $sel"
+  .status configure -text "Course $::selectedCourse · Offering $sel · [offering_price $sel $::selectedCourse]"
 }
 
 bind .top.courses.tree <<TreeviewSelect>> on_course_select

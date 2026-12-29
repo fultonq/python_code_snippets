@@ -2,18 +2,53 @@
 
 #include <filesystem>
 #include <iostream>
+#include <string>
+#include <string_view>
+
+namespace {
+
+void print_usage(const char* argv0) {
+  std::cerr << "Usage: " << argv0
+            << " [--reset] [db_path]\n"
+            << "  Default db_path: training/data/training.db\n"
+            << "  Existing databases are preserved (idempotent seed).\n"
+            << "  Pass --reset to delete and recreate the database.\n";
+}
+
+}  // namespace
 
 int main(int argc, char** argv) {
   std::filesystem::path db_path = "training/data/training.db";
-  if (argc > 1) {
-    db_path = argv[1];
+  bool reset = false;
+
+  for (int i = 1; i < argc; ++i) {
+    const std::string_view arg = argv[i];
+    if (arg == "--help" || arg == "-h") {
+      print_usage(argv[0]);
+      return 0;
+    }
+    if (arg == "--reset") {
+      reset = true;
+      continue;
+    }
+    if (!arg.empty() && arg[0] == '-') {
+      std::cerr << "unknown option: " << arg << '\n';
+      print_usage(argv[0]);
+      return 1;
+    }
+    db_path = std::string(arg);
   }
-  std::filesystem::create_directories(db_path.parent_path());
 
   try {
-    if (std::filesystem::exists(db_path)) {
-      std::filesystem::remove(db_path);
+    if (const auto parent = db_path.parent_path(); !parent.empty()) {
+      std::filesystem::create_directories(parent);
     }
+
+    if (reset && std::filesystem::exists(db_path)) {
+      std::filesystem::remove(db_path);
+      std::cout << "Reset removed existing database " << db_path << '\n';
+    }
+
     train::app::CompositionRoot root(db_path.string());
     auto migrated = root.migrator().migrate();
     if (!migrated) {
